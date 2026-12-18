@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>실시간 투표</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+/* ===== 1) Firebase 설정: 설치 안내 4단계에서 복사한 값을 붙여넣으세요. 비워 두면 '체험 모드'로 실행됩니다. ===== */
+</style>
+<script>
+window.FIREBASE_CONFIG = {
+  apiKey: "",   // ← 여기 따옴표 안에 apiKey(AIza로 시작)만 붙여넣으면 끝!
+  authDomain: "hospital-vote.firebaseapp.com",
+  projectId: "hospital-vote",
+  appId: "1:741990540631:web:d51c623b7a7ecbc77e0a12"
+};
+</script>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0f1a);--ink:light-dark(#0d0f1a,#f3f4fa);--sub:light-dark(#5b6075,#a4a9bf);--line:light-dark(#e4e6ef,#262a3d);--card:light-dark(#f4f6fb,#161a2b);--blue:#2346ff;--pink:#ff3d7f;--ok:#00a37a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:16px;min-height:48px;padding:0 20px;font-weight:700}
+button:focus-visible,input:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+input{width:100%;font-size:16px;min-height:50px;padding:0 14px;border:2px solid var(--line);border-radius:14px;background:var(--bg)}
+[hidden]{display:none!important}
+.view{min-height:100vh;min-height:100dvh}
+.band{background:var(--blue);color:#fff;padding:28px 20px 34px}
+.wrap{max-width:1240px;margin:0 auto}
+.tag{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:700;background:rgba(255,255,255,.16);padding:6px 12px;border-radius:99px}
+.tag i{width:9px;height:9px;border-radius:50%;background:#fff}
+.tag.open i{background:#5dffb4;animation:pulse 1.4s infinite}
+.tag.closed i{background:#ffcc4d}
+@keyframes pulse{50%{opacity:.25}}
+.demo{background:#ffb400;color:#111;font-size:14px;font-weight:700;text-align:center;padding:8px 12px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="demoBar" class="demo" hidden>체험 모드 — 이 컴퓨터 안에서만 동작해요. Firebase를 연결하면 어디서든 투표돼요.</div>
+
+<!-- ================= 휴대폰 투표 화면 ================= -->
+<style>
+#vote .band h1{font-size:clamp(28px,7vw,44px);line-height:1.12;margin:14px 0 0;letter-spacing:-.02em;word-break:keep-all}
+#vote main{padding:22px 16px 40px;max-width:640px;margin:0 auto}
+.opts{display:grid;gap:12px}
+.opt{display:flex;align-items:center;gap:14px;width:100%;text-align:left;min-height:72px;padding:14px 18px;background:var(--card);border:2px solid transparent;font-size:20px;border-radius:20px}
+.opt b{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;color:#fff;font-size:17px}
+.opt:active{transform:scale(.985)}
+.note{color:var(--sub);font-size:15px;text-align:center;margin:18px 0 0}
+.state{text-align:center;padding:40px 10px}
+.state .big{font-size:64px;line-height:1}
+.state h2{font-size:26px;margin:16px 0 6px;word-break:keep-all}
+.state p{color:var(--sub);margin:0}
+.sheet{position:fixed;inset:0;background:rgba(5,8,20,.55);display:grid;align-items:end;z-index:9}
+.sheet>div{background:var(--bg);border-radius:26px 26px 0 0;padding:26px 20px calc(22px + env(safe-area-inset-bottom));max-width:640px;width:100%;margin:0 auto}
+.sheet h3{margin:0 0 4px;font-size:22px}
+.sheet .pick{font-size:26px;font-weight:800;margin:6px 0 20px;word-break:keep-all}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row>button{flex:1}
+.go{background:var(--blue);color:#fff}
+.ghost{background:var(--card)}
+.warn{background:var(--pink);color:#fff}
+</style>
+<section id="vote" class="view" hidden>
+  <div class="band"><div class="wrap" style="max-width:640px">
+    <span class="tag" id="vTag"><i></i><span>불러오는 중</span></span>
+    <h1 id="vQ">잠시만 기다려 주세요</h1>
+  </div></div>
+  <main>
+    <div id="vOpts" class="opts"></div>
+    <p id="vNote" class="note" hidden>하나를 눌러 투표하세요 · 휴대폰 1대당 1표</p>
+    <div id="vState" class="state" hidden><div class="big" id="vIcon"></div><h2 id="vTitle"></h2><p id="vMsg"></p></div>
+    <div id="vRes" hidden></div>
+  </main>
+  <div id="sheet" class="sheet" hidden><div>
+    <h3>이 항목에 투표할까요?</h3>
+    <div class="pick" id="sPick"></div>
+    <p style="color:var(--sub);margin:-8px 0 18px;font-size:15px">투표 후에는 바꿀 수 없어요.</p>
+    <div class="row"><button class="ghost" id="sNo">다시 고르기</button><button class="go" id="sYes">투표하기</button></div>
+  </div></div>
+</section>
+
+<!-- ================= 대형 스크린 결과 화면 ================= -->
+<style>
+#screen{display:flex;flex-direction:column}
+#screen .band{padding:34px 40px 40px}
+#screen .top{display:flex;gap:32px;align-items:center;justify-content:space-between}
+#screen h1{font-size:clamp(34px,4.6vw,72px);line-height:1.08;margin:16px 0 0;letter-spacing:-.025em;word-break:keep-all}
+.qr{flex:none;background:#fff;color:#0d0f1a;border-radius:22px;padding:14px;text-align:center;font-size:15px;font-weight:700}
+.qr canvas,.qr img{display:block;width:150px;height:150px}
+#screen main{flex:1;padding:34px 40px;display:flex;flex-direction:column;gap:20px}
+.bars{display:grid;gap:18px}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 18px;align-items:end}
+.bar .lab{font-size:clamp(20px,2.2vw,32px);font-weight:700;word-break:keep-all}
+.bar .num{font-size:clamp(20px,2.2vw,32px);font-weight:800;font-variant-numeric:tabular-nums;text-align:right}
+.bar .num small{color:var(--sub);font-weight:600;margin-left:10px;font-size:.7em}
+.bar .trk{grid-column:1/-1;height:clamp(22px,3vw,44px);background:var(--card);border-radius:12px;overflow:hidden}
+.bar .fill{height:100%;width:0;border-radius:12px;transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.bar.lead .lab::after{content:"  1위";color:var(--pink);font-size:.7em}
+.total{display:flex;align-items:baseline;gap:12px;margin-top:auto;padding-top:14px;border-top:2px solid var(--line)}
+.total b{font-size:clamp(40px,5vw,80px);line-height:1;font-variant-numeric:tabular-nums;color:var(--blue)}
+.total span{font-size:22px;color:var(--sub);font-weight:600}
+@media(max-width:700px){#screen .band,#screen main{padding-inline:18px}.qr{display:none}}
+</style>
+<section id="screen" class="view" hidden>
+  <div class="band"><div class="wrap top">
+    <div><span class="tag" id="sTag"><i></i><span></span></span><h1 id="sQ"></h1></div>
+    <div class="qr" id="qrBox"><div id="qr"></div><div style="margin-top:8px">휴대폰으로 찍어 투표</div></div>
+  </div></div>
+  <main class="wrap" style="width:100%">
+    <div class="bars" id="sBars"></div>
+    <div class="total"><b id="sTotal">0</b><span>명 참여</span></div>
+  </main>
+</section>
+
+<!-- ================= 관리자 화면 ================= -->
+<style>
+#admin .band h1{font-size:clamp(28px,4vw,40px);margin:12px 0 0;line-height:1.1}
+#admin main{padding:24px 16px 60px}
+.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:22px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);border-radius:22px;padding:22px}
+.panel h2{font-size:20px;margin:0 0 14px}
+label{display:block;font-weight:700;font-size:15px;margin:0 0 6px}
+.optrow{display:flex;gap:8px;margin-bottom:8px;align-items:center}
+.optrow b{flex:none;width:12px;height:50px;border-radius:6px}
+.optrow button{flex:none;min-height:50px;padding:0 14px;background:var(--bg);border:2px solid var(--line)}
+.add{background:var(--bg);border:2px dashed var(--line);width:100%;margin:2px 0 16px}
+.chk{display:flex;gap:10px;align-items:center;font-weight:600;margin:6px 0 18px}
+.chk input{width:24px;min-height:24px;height:24px;flex:none;accent-color:var(--blue)}
+.now{display:grid;gap:12px}
+.now .q{font-size:22px;font-weight:800;word-break:keep-all}
+.mini{display:grid;gap:8px}
+.mini div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;font-size:15px;font-weight:600}
+.mini i{grid-column:1/-1;height:10px;border-radius:5px;background:var(--line);overflow:hidden}
+.mini i s{display:block;height:100%;border-radius:5px;text-decoration:none}
+.links{display:grid;gap:8px;font-size:15px}
+.links a{color:var(--blue);font-weight:700;word-break:break-all}
+.preset{display:flex;gap:10px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.preset div{flex:1}
+.preset small{display:block;color:var(--sub);font-size:14px}
+.preset button{min-height:44px;padding:0 14px;font-size:15px}
+.msg{font-size:15px;font-weight:700;min-height:22px;color:var(--ok)}
+.msg.err{color:var(--pink)}
+</style>
+<section id="admin" class="view" hidden>
+  <div class="band"><div class="wrap">
+    <span class="tag" id="aTag"><i></i><span></span></span>
+    <h1>투표 관리</h1>
+  </div></div>
+  <main class="wrap">
+    <div id="login" class="panel" style="max-width:440px;margin:0 auto" hidden>
+      <h2>관리자 로그인</h2>
+      <form id="loginForm">
+        <label for="lEmail">이메일</label><input id="lEmail" type="email" autocomplete="username" required>
+        <label for="lPw" style="margin-top:12px">비밀번호</label><input id="lPw" type="password" autocomplete="current-password" required>
+        <button class="go" style="width:100%;margin-top:16px">로그인</button>
+        <p class="msg err" id="lMsg"></p>
+      </form>
+    </div>
+    <div id="console" class="grid" hidden>
+      <div class="panel">
+        <h2>새 투표 만들기</h2>
+        <form id="pollForm">
+          <label for="fQ">질문</label>
+          <input id="fQ" placeholder="예) 올해의 베스트 팀은?" required>
+          <label style="margin-top:16px">선택지 <span style="color:var(--sub);font-weight:500">(2~8개)</span></label>
+          <div id="fOpts"></div>
+          <button type="button" class="add" id="fAdd">+ 선택지 추가</button>
+          <label class="chk"><input type="checkbox" id="fShow" checked> 마감하면 휴대폰에도 결과 보여주기</label>
+          <div class="row">
+            <button type="button" class="ghost" id="fSave">질문 목록에 저장</button>
+            <button class="go" id="fStart">지금 투표 시작</button>
+          </div>
+          <p class="msg" id="fMsg"></p>
+        </form>
+        <h2 style="margin-top:26px">준비한 질문 목록</h2>
+        <div id="presets"><p style="color:var(--sub);font-size:15px;margin:0">미리 저장해 두면 행사 중에 한 번에 시작할 수 있어요.</p></div>
+      </div>
+      <div class="now">
+        <div class="panel">
+          <h2>진행 중인 투표</h2>
+          <div class="q" id="aQ">아직 시작한 투표가 없어요</div>
+          <p style="margin:4px 0 14px;color:var(--sub);font-weight:600"><span id="aTotal">0</span>명 참여</p>
+          <div class="mini" id="aBars"></div>
+          <div class="row" style="margin-top:18px">
+            <button class="warn" id="aClose">투표 마감</button>
+            <button class="ghost" id="aOpen">다시 열기</button>
+          </div>
+          <button class="ghost" id="aReset" style="width:100%;margin-top:10px">이 투표 표 모두 지우기</button>
+          <p class="msg" id="aMsg"></p>
+        </div>
+        <div class="panel links">
+          <h2 style="margin:0">주소</h2>
+          <div>휴대폰 투표: <a id="lnVote" target="_blank"></a></div>
+          <div>대형 스크린: <a id="lnScreen" target="_blank"></a></div>
+          <button class="ghost" id="logout" style="margin-top:6px">로그아웃</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script type="module">
+const COLORS=['#2346ff','#ff3d7f','#ffb400','#00b3a4','#8a3ffc','#ff6b2c','#1aa3ff','#e0218a'];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cfg=window.FIREBASE_CONFIG||{};
+const DEMO=!cfg.apiKey||!cfg.projectId;
+const BASE=location.origin+location.pathname;
+
+/* ---------- 휴대폰 고유값 (1대당 1표) ---------- */
+function deviceId(){
+  let d=null;try{d=localStorage.getItem('vote_device')}catch(e){}
+  if(!d){d=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2)).replace(/[^a-z0-9]/gi,'').toLowerCase().slice(0,32);try{localStorage.setItem('vote_device',d)}catch(e){}}
+  return d;
+}
+const mark={get:p=>{try{return localStorage.getItem('voted_'+p)}catch(e){return null}},set:(p,c)=>{try{localStorage.setItem('voted_'+p,String(c))}catch(e){}}};
+
+/* ---------- 저장소: Firebase 또는 체험 모드 ---------- */
+async function firebaseApi(){
+  const V='10.12.2',g=`https://www.gstatic.com/firebasejs/${V}/`;
+  const [{initializeApp},fs,au]=await Promise.all([import(g+'firebase-app.js'),import(g+'firebase-firestore.js'),import(g+'firebase-auth.js')]);
+  const app=initializeApp(cfg),db=fs.getFirestore(app),auth=au.getAuth(app);
+  const pollRef=fs.doc(db,'polls','current'),presetRef=fs.doc(db,'admin','presets');
+  return{
+    watchPoll:cb=>fs.onSnapshot(pollRef,s=>cb(s.exists()?s.data():null),e=>cb(null,e)),
+    watchVotes:(pid,cb)=>fs.onSnapshot(fs.query(fs.collection(db,'votes'),fs.where('pollId','==',pid)),s=>cb(s.docs.map(d=>d.data()))),
+    hasVoted:async(pid,dev)=>{const s=await fs.getDoc(fs.doc(db,'votes',pid+'_'+dev));return s.exists()?s.data().choice:null},
+    vote:(pid,dev,choice)=>fs.setDoc(fs.doc(db,'votes',pid+'_'+dev),{pollId:pid,device:dev,choice,at:fs.serverTimestamp()}),
+    setPoll:p=>fs.setDoc(pollRef,p),
+    updatePoll:p=>fs.updateDoc(pollRef,p),
+    resetVotes:async pid=>{const s=await fs.getDocs(fs.query(fs.collection(db,'votes'),fs.where('pollId','==',pid)));for(let i=0;i<s.docs.length;i+=400){const b=fs.writeBatch(db);s.docs.slice(i,i+400).forEach(d=>b.delete(d.ref));await b.commit()}},
+    getPresets:async()=>{const s=await fs.getDoc(presetRef);return s.exists()?s.data().items||[]:[]},
+    setPresets:items=>fs.setDoc(presetRef,{items}),
+    onAuth:cb=>au.onAuthStateChanged(auth,u=>cb(!!u)),
+    login:(e,p)=>au.signInWithEmailAndPassword(auth,e,p),
+    logout:()=>au.signOut(auth)
+  };
+}
+function demoApi(){
+  const K={p:'demo_poll',v:'demo_votes',s:'demo_presets'},subs=new Set();
+  const rd=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+  const wr=(k,v)=>{localStorage.setItem(k,JSON.stringify(v));subs.forEach(f=>f())};
+  addEventListener('storage',()=>subs.forEach(f=>f()));
+  const sub=f=>{subs.add(f);f();return()=>subs.delete(f)};
+  return{
+    watchPoll:cb=>sub(()=>cb(rd(K.p,null))),
+    watchVotes:(pid,cb)=>sub(()=>cb(rd(K.v,[]).filter(v=>v.pollId===pid))),
+    hasVoted:async(pid,dev)=>{const v=rd(K.v,[]).find(v=>v.pollId===pid&&v.device===dev);return v?v.choice:null},
+    vote:async(pid,dev,choice)=>{const p=rd(K.p,null),vs=rd(K.v,[]);if(!p||p.pollId!==pid||p.status!=='open')throw new Error('closed');if(vs.some(v=>v.pollId===pid&&v.device===dev))throw new Error('dup');vs.push({pollId:pid,device:dev,choice});wr(K.v,vs)},
+    setPoll:async p=>wr(K.p,p),
+    updatePoll:async p=>wr(K.p,{...rd(K.p,{}),...p}),
+    resetVotes:async pid=>wr(K.v,rd(K.v,[]).filter(v=>v.pollId!==pid)),
+    getPresets:async()=>rd(K.s,[]),
+    setPresets:async items=>wr(K.s,items),
+    onAuth:cb=>cb(true),login:async()=>{},logout:async()=>{}
+  };
+}
+
+/* ---------- 공통 ---------- */
+function tally(poll,votes){const c=(poll?.options||[]).map(()=>0);votes.forEach(v=>{if(c[v.choice]!=null)c[v.choice]++});return c}
+function setTag(el,poll){const s=poll?.status;el.className='tag '+(s||'');el.querySelector('span').textContent=s==='open'?'투표 진행 중':s==='closed'?'투표 마감':'대기 중'}
+
+let api;
+try{api=DEMO?demoApi():await firebaseApi()}catch(e){document.body.innerHTML='<p style="padding:30px;font:18px sans-serif">연결에 실패했어요. 인터넷 연결과 Firebase 설정값을 확인해 주세요.</p>';throw e}
+if(DEMO)$('demoBar').hidden=false;
+
+const route=()=>{const h=location.hash.slice(1);return h==='screen'||h==='admin'?h:'vote'};
+let stop=[];
+function show(){stop.forEach(f=>{try{f&&f()}catch(e){}});stop=[];['vote','screen','admin'].forEach(v=>$(v).hidden=v!==route());({vote:startVote,screen:startScreen,admin:startAdmin})[route()]()}
+addEventListener('hashchange',show);
+
+/* ---------- 휴대폰 투표 ---------- */
+function startVote(){
+  const dev=deviceId();let poll=null,picked=null,busy=false,checked={};
+  const state=(icon,title,msg)=>{$('vOpts').innerHTML='';$('vNote').hidden=true;$('vState').hidden=false;$('vIcon').textContent=icon;$('vTitle').textContent=title;$('vMsg').textContent=msg};
+  function results(){
+    const r=poll.results;if(!r){$('vRes').hidden=true;return}
+    const tot=r.reduce((a,b)=>a+b,0)||1,max=Math.max(...r);
+    $('vRes').hidden=false;
+    $('vRes').innerHTML='<div class="mini" style="margin-top:10px">'+poll.options.map((o,i)=>`<div><span>${esc(o)}${r[i]===max&&max>0?' 🏆':''}</span><span>${r[i]}표 · ${Math.round(r[i]/tot*100)}%</span><i><s style="width:${r[i]/tot*100}%;background:${COLORS[i%8]}"></s></i></div>`).join('')+'</div>';
+  }
+  async function render(){
+    $('sheet').hidden=true;$('vRes').hidden=true;setTag($('vTag'),poll);
+    if(!poll||!poll.pollId){$('vQ').textContent='곧 투표가 시작돼요';return state('⏳','잠시만 기다려 주세요','투표가 시작되면 이 화면이 자동으로 바뀌어요.')}
+    $('vQ').textContent=poll.question;
+    let mine=mark.get(poll.pollId);
+    if(mine==null&&!(poll.pollId in checked)){checked[poll.pollId]=null;try{const c=await api.hasVoted(poll.pollId,dev);checked[poll.pollId]=c;if(c!=null){mark.set(poll.pollId,c)}}catch(e){}return render()}
+    if(mine==null&&checked[poll.pollId]!=null)mine=checked[poll.pollId];
+    if(mine!=null){
+      state('✅','투표 완료!',`"${poll.options[+mine]??''}"에 투표했어요.`+(poll.status==='closed'?' 투표가 마감되었어요.':' 결과는 앞 화면에서 확인하세요.'));
+      if(poll.status==='closed'&&poll.showResults)results();return;
+    }
+    if(poll.status!=='open'){state('🔒','투표가 마감되었어요','다음 투표를 기다려 주세요.');if(poll.showResults)results();return}
+    $('vState').hidden=true;$('vNote').hidden=false;
+    $('vOpts').innerHTML=poll.options.map((o,i)=>`<button class="opt" data-i="${i}"><b style="background:${COLORS[i%8]}">${i+1}</b><span>${esc(o)}</span></button>`).join('');
+  }
+  $('vOpts').onclick=e=>{const b=e.target.closest('.opt');if(!b)return;picked=+b.dataset.i;$('sPick').textContent=poll.options[picked];$('sheet').hidden=false;$('sYes').focus()};
+  $('sNo').onclick=()=>{$('sheet').hidden=true};
+  $('sheet').onclick=e=>{if(e.target.id==='sheet')$('sheet').hidden=true};
+  $('sYes').onclick=async()=>{
+    if(busy||picked==null)return;busy=true;$('sYes').textContent='보내는 중…';
+    const pid=poll.pollId;
+    try{await api.vote(pid,dev,picked);mark.set(pid,picked);render()}
+    catch(e){
+      let c=null;try{c=await api.hasVoted(pid,dev)}catch(_){}
+      if(c!=null){mark.set(pid,c);render()}
+      else{$('sheet').hidden=true;state('⚠️','투표가 저장되지 않았어요','투표가 마감되었거나 연결이 불안정해요. 화면을 새로고침해 주세요.')}
+    }finally{busy=false;$('sYes').textContent='투표하기'}
+  };
+  stop.push(api.watchPoll(p=>{poll=p;render()}));
+}
+
+/* ---------- 대형 스크린 ---------- */
+function startScreen(){
+  let poll=null,votes=[],un=null,pid=null;
+  try{$('qr').innerHTML='';new QRCode($('qr'),{text:BASE,width:300,height:300,correctLevel:QRCode.CorrectLevel.M})}catch(e){$('qrBox').hidden=true}
+  function draw(){
+    setTag($('sTag'),poll);
+    if(!poll||!poll.pollId){$('sQ').textContent='곧 투표가 시작돼요';$('sBars').innerHTML='';$('sTotal').textContent='0';return}
+    $('sQ').textContent=poll.question;
+    const c=tally(poll,votes),tot=c.reduce((a,b)=>a+b,0),max=Math.max(0,...c);
+    $('sTotal').textContent=tot.toLocaleString();
+    const bars=$('sBars');
+    if(bars.dataset.pid!==poll.pollId||bars.children.length!==poll.options.length){
+      bars.dataset.pid=poll.pollId;
+      bars.innerHTML=poll.options.map((o,i)=>`<div class="bar"><div class="lab">${esc(o)}</div><div class="num"><span>0</span><small>0%</small></div><div class="trk"><div class="fill" style="background:${COLORS[i%8]}"></div></div></div>`).join('');
+    }
+    [...bars.children].forEach((b,i)=>{
+      const pct=tot?c[i]/tot*100:0;
+      b.querySelector('.num span').textContent=c[i]+'표';
+      b.querySelector('.num small').textContent=Math.round(pct)+'%';
+      b.querySelector('.fill').style.width=(max?c[i]/max*100:0)+'%';
+      b.classList.toggle('lead',max>0&&c[i]===max);
+    });
+  }
+  stop.push(api.watchPoll(p=>{poll=p;if(p?.pollId!==pid){pid=p?.pollId;votes=[];un&&un();un=pid?api.watchVotes(pid,v=>{votes=v;draw()}):null}draw()}));
+  stop.push(()=>un&&un());
+}
+
+/* ---------- 관리자 ---------- */
+function startAdmin(){
+  let poll=null,votes=[],un=null,pid=null,presets=[];
+  $('lnVote').textContent=$('lnVote').href=BASE;
+  $('lnScreen').textContent=$('lnScreen').href=BASE+'#screen';
+  const msg=(id,t,err)=>{$(id).textContent=t;$(id).classList.toggle('err',!!err);if(t)setTimeout(()=>{if($(id).textContent===t)$(id).textContent=''},4000)};
+
+  const optRow=(v='')=>{const d=document.createElement('div');d.className='optrow';d.innerHTML=`<b></b><input maxlength="40" placeholder="선택지"><button type="button" aria-label="삭제">✕</button>`;d.querySelector('input').value=v;d.querySelector('button').onclick=()=>{if($('fOpts').children.length>2){d.remove();paint()}};$('fOpts').append(d);paint()};
+  const paint=()=>[...$('fOpts').children].forEach((r,i)=>r.querySelector('b').style.background=COLORS[i%8]);
+  const fill=(q,opts)=>{$('fQ').value=q||'';$('fOpts').innerHTML='';(opts&&opts.length?opts:['','']).forEach(optRow)};
+  const read=()=>{const q=$('fQ').value.trim(),o=[...$('fOpts').querySelectorAll('input')].map(i=>i.value.trim()).filter(Boolean);if(!q){msg('fMsg','질문을 입력해 주세요.',1);return null}if(o.length<2){msg('fMsg','선택지를 2개 이상 입력해 주세요.',1);return null}return{question:q,options:o}};
+  $('fAdd').onclick=()=>{if($('fOpts').children.length<8)optRow();else msg('fMsg','선택지는 8개까지예요.',1)};
+
+  async function start(p){
+    try{await api.setPoll({pollId:'p'+Date.now(),question:p.question,options:p.options,status:'open',showResults:$('fShow').checked,results:null,startedAt:Date.now()});msg('fMsg','투표를 시작했어요. 휴대폰과 스크린에 바로 보여요.')}
+    catch(e){msg('fMsg','시작하지 못했어요: '+(e.code||e.message),1)}
+  }
+  $('pollForm').onsubmit=e=>{e.preventDefault();const p=read();if(p)start(p)};
+  $('fSave').onclick=async()=>{const p=read();if(!p)return;presets.push(p);try{await api.setPresets(presets);drawPresets();msg('fMsg','질문 목록에 저장했어요.');fill('',[])}catch(e){presets.pop();msg('fMsg','저장하지 못했어요.',1)}};
+
+  function drawPresets(){
+    const box=$('presets');
+    if(!presets.length){box.innerHTML='<p style="color:var(--sub);font-size:15px;margin:0">미리 저장해 두면 행사 중에 한 번에 시작할 수 있어요.</p>';return}
+    box.innerHTML=presets.map((p,i)=>`<div class="preset"><div><b>${esc(p.question)}</b><small>${p.options.map(esc).join(' · ')}</small></div><button class="go" data-a="go" data-i="${i}">시작</button><button class="ghost" data-a="edit" data-i="${i}">편집</button><button class="ghost" data-a="del" data-i="${i}" aria-label="삭제">✕</button></div>`).join('');
+  }
+  $('presets').onclick=async e=>{
+    const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i,p=presets[i];
+    if(b.dataset.a==='go')start(p);
+    if(b.dataset.a==='edit'){fill(p.question,p.options);$('fQ').focus();window.scrollTo({top:0,behavior:'smooth'})}
+    if(b.dataset.a==='del'){presets.splice(i,1);drawPresets();try{await api.setPresets(presets)}catch(_){}}
+  };
+
+  function drawNow(){
+    setTag($('aTag'),poll);
+    const has=poll&&poll.pollId;
+    $('aQ').textContent=has?poll.question:'아직 시작한 투표가 없어요';
+    const c=has?tally(poll,votes):[],tot=c.reduce((a,b)=>a+b,0);
+    $('aTotal').textContent=tot;
+    $('aBars').innerHTML=has?poll.options.map((o,i)=>`<div><span>${esc(o)}</span><span>${c[i]}표</span><i><s style="width:${tot?c[i]/tot*100:0}%;background:${COLORS[i%8]}"></s></i></div>`).join(''):'';
+    $('aClose').disabled=!has||poll.status!=='open';$('aOpen').disabled=!has||poll.status==='open';$('aReset').disabled=!has;
+    [$('aClose'),$('aOpen'),$('aReset')].forEach(b=>b.style.opacity=b.disabled?.4:1);
+  }
+  $('aClose').onclick=async()=>{try{await api.updatePoll({status:'closed',results:tally(poll,votes)});msg('aMsg','투표를 마감했어요.')}catch(e){msg('aMsg','마감하지 못했어요.',1)}};
+  $('aOpen').onclick=async()=>{try{await api.updatePoll({status:'open',results:null});msg('aMsg','투표를 다시 열었어요.')}catch(e){msg('aMsg','다시 열지 못했어요.',1)}};
+  let armed=false;
+  $('aReset').onclick=async()=>{
+    if(!armed){armed=true;$('aReset').textContent='정말 지울까요? 한 번 더 누르세요';setTimeout(()=>{armed=false;$('aReset').textContent='이 투표 표 모두 지우기'},4000);return}
+    armed=false;$('aReset').textContent='이 투표 표 모두 지우기';
+    try{await api.resetVotes(poll.pollId);await api.updatePoll({pollId:'p'+Date.now(),results:null});msg('aMsg','표를 모두 지웠어요. 모든 휴대폰이 다시 투표할 수 있어요.')}catch(e){msg('aMsg','지우지 못했어요.',1)}
+  };
+  $('loginForm').onsubmit=async e=>{e.preventDefault();try{await api.login($('lEmail').value.trim(),$('lPw').value)}catch(err){$('lMsg').textContent='이메일 또는 비밀번호가 맞지 않아요.'}};
+  $('logout').onclick=()=>api.logout();
+  if(!$('fOpts').children.length)fill('',[]);
+
+  let started=false;
+  stop.push(api.onAuth(async ok=>{
+    $('login').hidden=ok;$('console').hidden=!ok;
+    if(!ok||started)return;started=true;
+    try{presets=await api.getPresets()}catch(e){}drawPresets();
+    stop.push(api.watchPoll(p=>{poll=p;if(p?.pollId!==pid){pid=p?.pollId;votes=[];un&&un();un=pid?api.watchVotes(pid,v=>{votes=v;drawNow()}):null}drawNow()}));
+    stop.push(()=>un&&un());
+  }));
+}
+
+show();
+</script>
+</body>
+</html>
