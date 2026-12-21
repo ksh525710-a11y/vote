@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <!-- Firebase 설정은 config.js 파일에 들어 있어요. config.js가 없으면 '체험 모드'로 실행됩니다. -->
 <script src="config.js"></script>
-<script>window.FIREBASE_CONFIG=window.FIREBASE_CONFIG||{};window.APP_VERSION='2026-12-21-aurora2';</script>
+<script>window.FIREBASE_CONFIG=window.FIREBASE_CONFIG||{};window.APP_VERSION='2026-12-21-photo2';</script>
 <style>
 :root{color-scheme:dark;--bg:#07090f;--ink:#f4f7fb;--sub:rgba(235,242,250,.58);--faint:rgba(255,255,255,.08);--glass:rgba(255,255,255,.055);--edge:rgba(255,255,255,.11);--cyan:#00bcf2;--blue:#3d6bff;--violet:#8b5cf6;--mint:#3ee8c4;--hot:#ff5a7a;--ok:#3ee8b0;--warn:#ff6b6b}
 *{box-sizing:border-box;min-width:0}
@@ -70,6 +70,10 @@ input:focus{border-color:var(--cyan);outline:none;background:rgba(0,188,242,.06)
 .opt.on{border-color:rgba(0,188,242,.8);background:rgba(0,188,242,.12);transform:scale(.985)}
 .opt.on::after{border-color:transparent;background:radial-gradient(circle,#fff 0 28%,transparent 30%),linear-gradient(135deg,#00c6ff,#3d6bff)}
 .opt.on b{background:linear-gradient(135deg,#00bcf2,#3d6bff)!important;color:#fff}
+.opt b.ph{width:54px;height:54px;border-radius:50%;padding:0;overflow:hidden;background:#222!important;box-shadow:0 0 0 2px rgba(255,255,255,.12)}
+.opt b img{width:100%;height:100%;object-fit:cover;display:block}
+.opt.on b.ph{box-shadow:0 0 0 3px #00c6ff}
+.simg{width:132px;height:132px;border-radius:50%;object-fit:cover;display:block;margin:4px auto 16px;box-shadow:0 0 0 3px rgba(255,255,255,.14),0 0 40px rgba(0,188,242,.35)}
 .rankcard{margin-top:12px;padding:20px;border-radius:22px;background:linear-gradient(135deg,rgba(0,188,242,.14),rgba(61,107,255,.08));border:1px solid rgba(0,188,242,.35);text-align:center}
 .rankcard p{margin:0;color:var(--sub);font-size:14px;font-weight:600}
 .rankcard b{display:block;font-size:20px;margin:4px 0 2px;letter-spacing:-.02em;word-break:keep-all}
@@ -112,6 +116,7 @@ input:focus{border-color:var(--cyan);outline:none;background:rgba(0,188,242,.06)
     <div id="vRes" hidden></div>
   </div>
   <div id="sheet" class="sheet" hidden><div>
+    <img id="sImg" class="simg" alt="" hidden>
     <h3>이 항목에 투표할까요?</h3>
     <div class="pick" id="sPick"></div>
     <p style="color:var(--sub);margin:-6px 0 20px;font-size:14px">투표 후에는 바꿀 수 없어요.</p>
@@ -131,7 +136,12 @@ input:focus{border-color:var(--cyan);outline:none;background:rgba(0,188,242,.06)
 #sBars{grid-column:1;position:relative;min-height:0}
 .lr{position:absolute;left:0;right:0;top:0;height:var(--rh,72px);display:grid;grid-template-columns:2.4em minmax(0,11em) minmax(0,1fr) 6.6em;align-items:center;gap:0 1.1em;padding:0 1.1em;border-radius:calc(var(--rh,72px)*.28);font-size:clamp(15px,calc(var(--rh,72px)*.34),30px);border:1px solid transparent;transition:transform .8s cubic-bezier(.2,.85,.2,1),background .4s,border-color .4s,box-shadow .4s}
 .lr .rk{font-weight:800;color:rgba(255,255,255,.32);font-variant-numeric:tabular-nums;font-size:1.05em}
-.lr .nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.02em}
+.lr .nm{font-weight:700;letter-spacing:-.02em;display:flex;align-items:center;gap:.6em;min-width:0}
+.lr .nm span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lr .av{flex:none;width:1.75em;height:1.75em;border-radius:50%;overflow:hidden;background:rgba(255,255,255,.08);box-shadow:0 0 0 1.5px rgba(255,255,255,.14)}
+.lr .av img{width:100%;height:100%;object-fit:cover;display:block}
+.lr.lead .av{box-shadow:0 0 0 2px #00c6ff,0 0 16px rgba(0,198,255,.6)}
+.lr.spot:not(.lead){background:rgba(255,255,255,.045);border-color:rgba(255,255,255,.16)}
 .lr .tr{height:max(10px,calc(var(--rh,72px)*.2));border-radius:99px;background:rgba(255,255,255,.06);overflow:hidden}
 .lr .fl{height:100%;width:0;border-radius:99px;background:rgba(255,255,255,.28);transition:width .9s cubic-bezier(.2,.85,.2,1)}
 .lr .vt{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -173,6 +183,35 @@ input:focus{border-color:var(--cyan);outline:none;background:rgba(0,188,242,.06)
 .reveal ol{list-style:none;padding:0;margin:5vh 0 0;display:flex;gap:16px;flex-wrap:wrap;justify-content:center}
 .reveal li{padding:14px 22px;border-radius:18px;background:var(--glass);border:1px solid var(--edge);font-size:clamp(16px,1.3vw,22px);font-weight:700}
 .reveal li span{color:var(--sub);margin-right:10px}
+.botrow{display:flex;flex-direction:column;gap:18px}
+#screen.withph{grid-template-columns:clamp(380px,31vw,600px) minmax(0,1fr)}
+#screen.withph .qhead{grid-column:1/-1}
+#screen.withph aside{grid-column:1;grid-row:3;padding-top:0;justify-content:flex-start;min-height:0}
+#screen.withph #sBars{grid-column:2;grid-row:3}
+#screen.withph .botrow{flex-direction:row;align-items:stretch}
+#screen.withph .count{flex:1;padding:18px 20px;display:flex;flex-direction:column;justify-content:center}
+#screen.withph .count b{font-size:clamp(40px,3.4vw,64px)}
+#screen.withph .qr{display:flex;align-items:center;gap:14px;padding:14px;text-align:left}
+#screen.withph .qr .code{padding:7px;border-radius:12px}
+#screen.withph .qr canvas,#screen.withph .qr img{width:104px;height:104px}
+#screen.withph .qr p{margin:0;font-size:15px}
+.spot{position:relative;flex:1;min-height:0;border-radius:28px;overflow:hidden;background:#0d1018;border:1px solid var(--edge);box-shadow:0 30px 80px rgba(0,0,0,.45);margin-bottom:18px}
+.spimg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1s ease}
+.spimg img.on{opacity:1}
+.spimg img.kb{animation:kb 5.5s ease-out forwards}
+@keyframes kb{from{transform:scale(1.14)}to{transform:scale(1)}}
+.spot::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,9,15,0) 40%,rgba(7,9,15,.95));pointer-events:none}
+.spinfo{position:absolute;left:0;right:0;bottom:0;padding:26px 28px 30px;z-index:2}
+.sprank{display:inline-block;padding:6px 14px;border-radius:99px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.2);font-weight:800;font-size:clamp(14px,1.05vw,18px);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.sprank.top{background:linear-gradient(135deg,#00c6ff,#3d6bff);border-color:transparent;box-shadow:0 0 24px rgba(0,188,242,.6)}
+.spinfo b{display:block;margin-top:12px;font-size:clamp(32px,2.9vw,56px);font-weight:800;letter-spacing:-.045em;line-height:1.08;word-break:keep-all}
+.spinfo .spv{display:block;margin-top:8px;color:#7fe3ff;font-weight:700;font-size:clamp(16px,1.3vw,24px);font-variant-numeric:tabular-nums}
+.spbar{position:absolute;left:0;top:0;height:3px;z-index:3;background:linear-gradient(90deg,#00c6ff,#8b5cf6);width:0}
+.spbar.go{animation:spbar 4.5s linear forwards}
+@keyframes spbar{to{width:100%}}
+.rvimg{width:clamp(150px,22vh,270px);height:clamp(150px,22vh,270px);border-radius:50%;object-fit:cover;margin-top:3vh;box-shadow:0 0 0 4px rgba(255,255,255,.92),0 0 0 12px rgba(0,188,242,.3),0 0 90px rgba(0,188,242,.6);animation:pop .9s cubic-bezier(.2,1.4,.3,1)}
+#screen.withph .reveal .crown{margin-top:3vh}
+@media(max-width:900px){#screen.withph{grid-template-columns:minmax(0,1fr)}#screen.withph aside,#screen.withph #sBars{grid-column:1;grid-row:auto}#screen.withph .spot{min-height:60vh}}
 @media(max-width:900px){#screen{grid-template-columns:minmax(0,1fr);height:auto;min-height:100vh;padding:24px 18px}#screen aside{grid-column:1;grid-row:auto;padding-top:20px}#sBars{min-height:60vh}#qrBox{display:none}}
 </style>
 <section id="screen" class="view" hidden>
@@ -184,8 +223,11 @@ input:focus{border-color:var(--cyan);outline:none;background:rgba(0,188,242,.06)
   <div class="qhead"><p class="grad">함께한 20년, 당신의 선택은?</p><h1 id="sQ"></h1></div>
   <div id="sBars"></div>
   <aside>
-    <div class="card count"><p>지금까지 참여</p><b><span id="sTotal">0</span><small>명</small></b></div>
-    <div class="card qr" id="qrBox"><div class="code"><div id="qr"></div></div><p>카메라로 QR을 찍어 투표</p><small>휴대폰 1대당 1표</small></div>
+    <div id="spot" class="spot" hidden><div class="spbar" id="spBar"></div><div class="spimg"><img alt=""><img alt=""></div><div class="spinfo"><span class="sprank" id="spRank"></span><b id="spName"></b><span class="spv" id="spVotes"></span></div></div>
+    <div class="botrow">
+      <div class="card count"><p>지금까지 참여</p><b><span id="sTotal">0</span><small>명</small></b></div>
+      <div class="card qr" id="qrBox"><div class="code"><div id="qr"></div></div><div><p>카메라로 QR을 찍어 투표</p><small>휴대폰 1대당 1표</small></div></div>
+    </div>
   </aside>
   <div id="toastBox"></div>
   <div id="wait" class="overlay wait" hidden>
@@ -198,6 +240,7 @@ input:focus{border-color:var(--cyan);outline:none;background:rgba(0,188,242,.06)
   <div id="reveal" class="overlay reveal" hidden>
     <p class="grad">결과 발표</p>
     <h3 id="rvQ"></h3>
+    <img id="rvImg" class="rvimg" alt="" hidden>
     <div class="crown">1위</div>
     <h2 id="rvName"></h2>
     <p class="meta" id="rvMeta"></p>
@@ -217,6 +260,11 @@ input:focus{border-color:var(--cyan);outline:none;background:rgba(0,188,242,.06)
 label{display:block;font-weight:700;font-size:14px;margin:0 0 6px;color:var(--sub)}
 .optrow{display:flex;gap:8px;margin-bottom:8px;align-items:center}
 .optrow b{flex:none;width:6px;height:40px;border-radius:3px}
+.phw{position:relative;flex:none}
+.ph{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;border:1.5px dashed rgba(255,255,255,.28);cursor:pointer;overflow:hidden;font-size:11px;font-weight:700;color:var(--sub);text-align:center;line-height:1.1}
+.ph img{width:100%;height:100%;object-fit:cover}
+.ph.has{border:2px solid #00bcf2}
+.phx{position:absolute;right:-4px;top:-4px;width:20px;height:20px;min-height:0;padding:0;border-radius:50%;background:#ff6b6b;color:#fff;font-size:11px;line-height:20px}
 .optrow button{flex:none;min-height:52px;padding:0 14px;background:rgba(255,255,255,.05);border:1px solid var(--edge)}
 .add{background:transparent;border:1px dashed rgba(0,188,242,.5);color:#7fe3ff;width:100%;margin:2px 0 16px}
 .chk{display:flex;gap:10px;align-items:center;font-weight:600;margin:6px 0 18px;color:var(--ink)}
@@ -259,7 +307,7 @@ label{display:block;font-weight:700;font-size:14px;margin:0 0 6px;color:var(--su
         <form id="pollForm">
           <label for="fQ">질문</label>
           <input id="fQ" placeholder="예) 올해의 베스트 팀은?" required>
-          <label style="margin-top:16px">선택지 (2~15개)</label>
+          <label style="margin-top:16px">선택지 (2~20개) · 동그라미를 누르면 사진을 넣을 수 있어요</label>
           <div id="fOpts"></div>
           <button type="button" class="add" id="fAdd">+ 선택지 추가</button>
           <label class="chk"><input type="checkbox" id="fShow" checked> 마감하면 휴대폰에도 결과 보여주기</label>
@@ -384,6 +432,8 @@ async function firebaseApi(){
     watchPoll:cb=>fs.onSnapshot(pollRef,s=>cb(s.exists()?s.data():null),e=>cb(null,e)),
     watchVotes:(pid,cb)=>fs.onSnapshot(fs.query(fs.collection(db,'votes'),fs.where('pollId','==',pid)),s=>cb(s.docs.map(d=>d.data()))),
     hasVoted:async(pid,dev)=>{const s=await fs.getDoc(fs.doc(db,'votes',pid+'_'+dev));return s.exists()?s.data().choice:null},
+    savePhotos:async photos=>{const ref=fs.doc(fs.collection(db,'photosets'));await fs.setDoc(ref,{photos});return ref.id},
+    getPhotos:async id=>{const s=await fs.getDoc(fs.doc(db,'photosets',id));return s.exists()?s.data().photos||[]:[]},
     counts:async(pid,n)=>{const col=fs.collection(db,'votes');const r=await Promise.all([...Array(n)].map((_,i)=>fs.getCountFromServer(fs.query(col,fs.where('pollId','==',pid),fs.where('choice','==',i)))));return r.map(x=>x.data().count)},
     vote:(pid,dev,choice)=>fs.setDoc(fs.doc(db,'votes',pid+'_'+dev),{pollId:pid,device:dev,choice,at:fs.serverTimestamp()}),
     setPoll:p=>fs.setDoc(pollRef,p),
@@ -406,6 +456,8 @@ function demoApi(){
     watchPoll:cb=>sub(()=>cb(rd(K.p,null))),
     watchVotes:(pid,cb)=>sub(()=>cb(rd(K.v,[]).filter(v=>v.pollId===pid))),
     hasVoted:async(pid,dev)=>{const v=rd(K.v,[]).find(v=>v.pollId===pid&&v.device===dev);return v?v.choice:null},
+    savePhotos:async photos=>{const id='ps'+Date.now();const m=rd('demo_ps',{});m[id]=photos;localStorage.setItem('demo_ps',JSON.stringify(m));return id},
+    getPhotos:async id=>(rd('demo_ps',{})[id]||[]),
     counts:async(pid,n)=>{const c=[...Array(n)].map(()=>0);rd(K.v,[]).forEach(v=>{if(v.pollId===pid&&c[v.choice]!=null)c[v.choice]++});return c},
     vote:async(pid,dev,choice)=>{const p=rd(K.p,null),vs=rd(K.v,[]);if(!p||p.pollId!==pid||p.status!=='open')throw new Error('closed');if(vs.some(v=>v.pollId===pid&&v.device===dev))throw new Error('dup');vs.push({pollId:pid,device:dev,choice});wr(K.v,vs)},
     setPoll:async p=>wr(K.p,p),
@@ -419,6 +471,10 @@ function demoApi(){
 
 /* ---------- 공통 ---------- */
 function tally(poll,votes){const c=(poll?.options||[]).map(()=>0);votes.forEach(v=>{if(c[v.choice]!=null)c[v.choice]++});return c}
+const PHS={},PHP={};
+const okImg=u=>typeof u==='string'&&u.length<200000&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(u)?u:null;
+function photosFor(p){const id=p&&p.photoSet;if(!id)return Promise.resolve(null);if(!PHP[id])PHP[id]=api.getPhotos(id).then(a=>(PHS[id]=a||[])).catch(()=>{delete PHP[id];return null});return PHP[id]}
+function shrink(file,max){return new Promise((res,rej)=>{const u=URL.createObjectURL(file);const im=new Image();im.onload=()=>{const S=480,c=document.createElement('canvas');c.width=c.height=S;const s=Math.min(im.width,im.height);c.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,S,S);URL.revokeObjectURL(u);let q=.82,d=c.toDataURL('image/jpeg',q);while(d.length>max&&q>.35){q-=.08;d=c.toDataURL('image/jpeg',q)}res(d)};im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('img'))};im.src=u})}
 function setTag(el,poll){const s=poll?.status;el.className='tag '+(s||'');el.querySelector('span').textContent=s==='open'?'투표 진행 중':s==='closed'?'투표 마감':'대기 중'}
 
 let api;
@@ -457,6 +513,7 @@ async function startVote(){
     if(poll.status!=='open'){state('🔒','투표가 마감되었어요','다음 투표를 기다려 주세요.');if(poll.showResults)results();return}
     $('vState').hidden=true;$('vNote').hidden=false;
     $('vOpts').innerHTML=poll.options.map((o,i)=>`<button class="opt" data-i="${i}"><b style="background:${COLORS[i%COLORS.length]}">${i+1}</b><span>${esc(o)}</span></button>`).join('');
+    {const pid0=poll.pollId;photosFor(poll).then(ph=>{if(!ph||!poll||poll.pollId!==pid0)return;document.querySelectorAll('#vOpts .opt').forEach((b,i)=>{const u=okImg(ph[i]);if(!u)return;const c=b.querySelector('b');c.textContent='';const im=new Image();im.alt='';im.src=u;c.append(im);c.classList.add('ph')})})}
   }
   const rk={};
   function paintRank(m){const d=rk[poll.pollId];if(!d||!d.c)return;const c=d.c,rank=1+c.filter(v=>v>c[m]).length;const r=$('vRes');r.hidden=false;
@@ -466,7 +523,7 @@ async function startVote(){
   async function fetchRank(m){const pid=poll.pollId,n=poll.options.length;const d=rk[pid]=rk[pid]||{n:0};if(d.busy)return;d.busy=true;
     try{d.c=await api.counts(pid,n);d.at=Date.now();d.n++;if(poll.pollId===pid&&poll.status==='open')paintRank(m)}catch(e){}finally{d.busy=false}}
   function showRank(m){const d=rk[poll.pollId];if(d&&d.c)paintRank(m);else fetchRank(m)}
-  $('vOpts').onclick=e=>{const b=e.target.closest('.opt');if(!b)return;try{navigator.vibrate&&navigator.vibrate(12)}catch(_){}document.querySelectorAll('.opt.on').forEach(x=>x.classList.remove('on'));b.classList.add('on');picked=+b.dataset.i;$('sPick').textContent=poll.options[picked];$('sheet').hidden=false;$('sYes').focus()};
+  $('vOpts').onclick=e=>{const b=e.target.closest('.opt');if(!b)return;try{navigator.vibrate&&navigator.vibrate(12)}catch(_){}document.querySelectorAll('.opt.on').forEach(x=>x.classList.remove('on'));b.classList.add('on');picked=+b.dataset.i;$('sPick').textContent=poll.options[picked];{const u=okImg((PHS[poll.photoSet]||[])[picked]);$('sImg').hidden=!u;if(u)$('sImg').src=u}$('sheet').hidden=false;$('sYes').focus()};
   const unpick=()=>{$('sheet').hidden=true;document.querySelectorAll('.opt.on').forEach(x=>x.classList.remove('on'))};
   $('sNo').onclick=unpick;
   $('sheet').onclick=e=>{if(e.target.id==='sheet')unpick()};
@@ -488,11 +545,27 @@ function startScreen(){
   let poll=null,votes=[],un=null,pid=null,shown={},shownTot=0;
   try{$('qr').innerHTML='';new QRCode($('qr'),{text:BASE,width:380,height:380,correctLevel:QRCode.CorrectLevel.M})}catch(e){$('qrBox').hidden=true}
   try{$('qr2').innerHTML='';new QRCode($('qr2'),{text:BASE,width:600,height:600,correctLevel:QRCode.CorrectLevel.M})}catch(e){}
-  let lead=null,leadPid=null,lastStatus=null,lastRevealPid=null;
+  let lead=null,leadPid=null,lastStatus=null,lastRevealPid=null,lastC=[],spT=null,spIdx=-1,spPh=null;
+  const SPMS=4500;
+  function spotStop(){clearInterval(spT);spT=null;spPh=null;spIdx=-1;$('spot').hidden=true;$('screen').classList.remove('withph')}
+  function spotOrder(){return (spPh||[]).map((u,i)=>okImg(u)?i:-1).filter(i=>i>=0)}
+  function spotNext(){const o=spotOrder();if(!o.length)return;showSpot(o[(o.indexOf(spIdx)+1)%o.length])}
+  function spotRestart(i){clearInterval(spT);showSpot(i);spT=setInterval(spotNext,SPMS)}
+  function showSpot(i){spIdx=i;const L=$('spot').querySelectorAll('.spimg img'),front=L[0].classList.contains('on')?L[0]:L[1],back=front===L[0]?L[1]:L[0];
+    back.src=okImg(spPh[i]);back.classList.remove('kb');void back.offsetWidth;back.classList.add('on','kb');front.classList.remove('on');
+    const bar=$('spBar');bar.classList.remove('go');void bar.offsetWidth;bar.classList.add('go');
+    [...$('sBars').children].forEach((r,j)=>r.classList.toggle('spot',j===i));updSpot()}
+  function updSpot(){if(spIdx<0||!poll)return;const c=lastC,tot=c.reduce((a,b)=>a+b,0),v=c[spIdx]||0,rank=1+c.filter(x=>x>v).length;
+    $('spRank').textContent=v>0?`현재 ${rank}위`:'아직 0표';$('spRank').classList.toggle('top',v>0&&rank===1);$('spName').textContent=poll.options[spIdx]||'';$('spVotes').textContent=`${v.toLocaleString()}표 · ${tot?Math.round(v/tot*100):0}%`}
+  function setupPhotos(){spotStop();const pid0=poll.pollId;photosFor(poll).then(ph=>{if(!poll||poll.pollId!==pid0||!ph||!ph.some(okImg))return;
+    spPh=ph;$('screen').classList.add('withph');$('spot').hidden=false;
+    [...$('sBars').children].forEach((r,i)=>{const u=okImg(ph[i]),av=r.querySelector('.av');if(u){av.innerHTML='';const im=new Image();im.alt='';im.src=u;av.append(im);av.hidden=false}});
+    const o=spotOrder();if(o.length)spotRestart(o[0]);draw()})}
   function toast(name){const t=document.createElement('div');t.className='toast';t.innerHTML='1위 교체! <small></small>';t.querySelector('small').textContent=name;$('toastBox').append(t);setTimeout(()=>t.remove(),3000)}
   function reveal(c,tot){
     const max=Math.max(0,...c);const win=c.map((v,i)=>[v,i]).filter(x=>x[0]===max).map(x=>poll.options[x[1]]);
     $('rvQ').textContent=poll.question;$('rvName').textContent=max>0?win.join(' · '):'투표가 없어요';
+    {const u=max>0&&win.length===1?okImg((PHS[poll.photoSet]||[])[c.indexOf(max)]):null;$('rvImg').hidden=!u;if(u)$('rvImg').src=u}
     $('rvMeta').textContent=max>0?`${max.toLocaleString()}표 · ${tot?Math.round(max/tot*100):0}%`+(win.length>1?' (공동 1위)':''):'';
     const others=c.map((v,i)=>[v,i]).filter(x=>x[0]<max).sort((a,b)=>b[0]-a[0]).slice(0,2);
     $('rvTop').innerHTML='';others.forEach(([v,i])=>{const li=document.createElement('li');const sp=document.createElement('span');sp.textContent=(1+c.filter(x=>x>v).length)+'위';li.append(sp,document.createTextNode(`${poll.options[i]} · ${v}표`));$('rvTop').append(li)});
@@ -503,13 +576,14 @@ function startScreen(){
     const list=$('sBars');
     const waiting=!poll||!poll.pollId||poll.status==='waiting';
     $('wait').hidden=!waiting;
-    if(!poll||!poll.pollId){$('reveal').hidden=true;$('sQ').textContent='곧 투표가 시작돼요';list.innerHTML='';list.dataset.pid='';$('sTotal').textContent='0';shownTot=0;return}
+    if(!poll||!poll.pollId){spotStop();$('reveal').hidden=true;$('sQ').textContent='곧 투표가 시작돼요';list.innerHTML='';list.dataset.pid='';$('sTotal').textContent='0';shownTot=0;return}
     $('sQ').textContent=poll.question;
     const c=tally(poll,votes),tot=c.reduce((a,b)=>a+b,0),max=Math.max(0,...c),n=poll.options.length;
-    count($('sTotal'),shownTot,tot);shownTot=tot;
+    count($('sTotal'),shownTot,tot);shownTot=tot;lastC=c;
     if(list.dataset.pid!==poll.pollId||list.children.length!==n){
       list.dataset.pid=poll.pollId;shown={};
-      list.innerHTML=poll.options.map((o,i)=>`<div class="lr"><div class="rk">${i+1}</div><div class="nm">${esc(o)}</div><div class="tr"><div class="fl"></div></div><div class="vt"><b>0</b><small>0%</small></div></div>`).join('');
+      list.innerHTML=poll.options.map((o,i)=>`<div class="lr"><div class="rk">${i+1}</div><div class="nm"><i class="av" hidden></i><span>${esc(o)}</span></div><div class="tr"><div class="fl"></div></div><div class="vt"><b>0</b><small>0%</small></div></div>`).join('');
+      setupPhotos();
     }
     const H=list.clientHeight||600,gap=n>8?6:12,h=Math.max(30,Math.min(88,(H-gap*(n-1))/n));
     list.style.setProperty('--rh',h+'px');
@@ -517,6 +591,7 @@ function startScreen(){
     const solo=max>0&&c.filter(v=>v===max).length===1?order[0]:null;
     if(leadPid!==poll.pollId){leadPid=poll.pollId;lead=solo}
     else if(solo!=null&&solo!==lead){lead=solo;if(poll.status==='open'){const r=list.children[solo];r.classList.remove('flash');void r.offsetWidth;r.classList.add('flash');toast(poll.options[solo])}}
+    updSpot();
     const closed=poll.status==='closed';
     $('reveal').hidden=!closed;
     if(closed){reveal(c,tot);if(lastRevealPid!==poll.pollId||lastStatus!=='closed'){lastRevealPid=poll.pollId;burst({n:320,y:.5,pw:1.6,ms:2600});setTimeout(()=>burst({n:220,y:.55,pw:1.3,ms:2400}),700)}}
@@ -533,6 +608,7 @@ function startScreen(){
   }
   const ro=new ResizeObserver(()=>draw());ro.observe($('sBars'));
   stop.push(()=>ro.disconnect());
+  stop.push(()=>clearInterval(spT));
   stop.push(api.watchPoll(p=>{poll=p;if(p?.pollId!==pid){pid=p?.pollId;votes=[];un&&un();un=pid?api.watchVotes(pid,v=>{votes=v;draw()}):null}draw()}));
   stop.push(()=>un&&un());
 }
@@ -544,28 +620,37 @@ function startAdmin(){
   $('lnScreen').textContent=$('lnScreen').href=BASE+'#screen';
   const msg=(id,t,err)=>{$(id).textContent=t;$(id).classList.toggle('err',!!err);if(t)setTimeout(()=>{if($(id).textContent===t)$(id).textContent=''},4000)};
 
-  const optRow=(v='')=>{const d=document.createElement('div');d.className='optrow';d.innerHTML=`<b></b><input maxlength="40" placeholder="선택지"><button type="button" aria-label="삭제">✕</button>`;d.querySelector('input').value=v;d.querySelector('button').onclick=()=>{if($('fOpts').children.length>2){d.remove();paint()}};$('fOpts').append(d);paint()};
+  const setPh=(d,u)=>{d._photo=u||null;const l=d.querySelector('.ph'),im=l.querySelector('img');im.hidden=!u;if(u)im.src=u;l.querySelector('span').hidden=!!u;l.classList.toggle('has',!!u);d.querySelector('.phx').hidden=!u};
+  const optRow=(v='',ph=null)=>{const d=document.createElement('div');d.className='optrow';d.innerHTML=`<b></b><span class="phw"><label class="ph" title="사진 넣기"><input type="file" accept="image/*" hidden><img alt="" hidden><span>사진<br>+</span></label><button type="button" class="phx" aria-label="사진 빼기" hidden>✕</button></span><input class="ot" maxlength="40" placeholder="선택지"><button type="button" class="del" aria-label="삭제">✕</button>`;
+    d.querySelector('.ot').value=v;setPh(d,okImg(ph));
+    d.querySelector('.del').onclick=()=>{if($('fOpts').children.length>2){d.remove();paint()}};
+    d.querySelector('.phx').onclick=()=>setPh(d,null);
+    d.querySelector('input[type=file]').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{setPh(d,await shrink(f,42000))}catch(_){msg('fMsg','이 사진은 열 수 없어요. JPG나 PNG로 다시 골라 주세요.',1)}};
+    $('fOpts').append(d);paint()};
   const paint=()=>[...$('fOpts').children].forEach((r,i)=>r.querySelector('b').style.background=COLORS[i%COLORS.length]);
-  const fill=(q,opts)=>{$('fQ').value=q||'';$('fOpts').innerHTML='';(opts&&opts.length?opts:['','']).forEach(optRow)};
-  const read=()=>{const q=$('fQ').value.trim(),o=[...$('fOpts').querySelectorAll('input')].map(i=>i.value.trim()).filter(Boolean);if(!q){msg('fMsg','질문을 입력해 주세요.',1);return null}if(o.length<2){msg('fMsg','선택지를 2개 이상 입력해 주세요.',1);return null}return{question:q,options:o}};
-  $('fAdd').onclick=()=>{if($('fOpts').children.length<15)optRow();else msg('fMsg','선택지는 15개까지예요.',1)};
+  const fill=(q,opts,phs)=>{$('fQ').value=q||'';$('fOpts').innerHTML='';(opts&&opts.length?opts:['','']).forEach((o,i)=>optRow(o,(phs||[])[i]))};
+  const read=()=>{const q=$('fQ').value.trim(),rows=[...$('fOpts').querySelectorAll('.optrow')].map(r=>({t:r.querySelector('.ot').value.trim(),p:r._photo||null})).filter(x=>x.t);if(!q){msg('fMsg','질문을 입력해 주세요.',1);return null}if(rows.length<2){msg('fMsg','선택지를 2개 이상 입력해 주세요.',1);return null}
+    const photos=rows.map(x=>x.p||'');if(photos.join('').length>950000){msg('fMsg','사진 용량이 너무 커요. 사진 수를 줄여 주세요.',1);return null}
+    return{question:q,options:rows.map(x=>x.t),photos}};
+  async function photoSetOf(p){if(p.photos){return p.photos.some(Boolean)?await api.savePhotos(p.photos):null}return p.photoSet||null}
+  $('fAdd').onclick=()=>{if($('fOpts').children.length<20)optRow();else msg('fMsg','선택지는 20개까지예요.',1)};
 
   async function start(p){
-    try{await api.setPoll({pollId:'p'+Date.now(),question:p.question,options:p.options,status:'open',showResults:$('fShow').checked,results:null,startedAt:Date.now()});msg('fMsg','투표를 시작했어요. 휴대폰과 스크린에 바로 보여요.')}
+    try{const photoSet=await photoSetOf(p);await api.setPoll({pollId:'p'+Date.now(),question:p.question,options:p.options,photoSet,status:'open',showResults:$('fShow').checked,results:null,startedAt:Date.now()});msg('fMsg','투표를 시작했어요. 휴대폰과 스크린에 바로 보여요.')}
     catch(e){msg('fMsg','시작하지 못했어요: '+(e.code||e.message),1)}
   }
   $('pollForm').onsubmit=e=>{e.preventDefault();const p=read();if(p)start(p)};
-  $('fSave').onclick=async()=>{const p=read();if(!p)return;presets.push(p);try{await api.setPresets(presets);drawPresets();msg('fMsg','질문 목록에 저장했어요.');fill('',[])}catch(e){presets.pop();msg('fMsg','저장하지 못했어요.',1)}};
+  $('fSave').onclick=async()=>{const r=read();if(!r)return;let p;try{p={question:r.question,options:r.options,photoSet:await photoSetOf(r)}}catch(e){msg('fMsg','사진을 저장하지 못했어요.',1);return}presets.push(p);try{await api.setPresets(presets);drawPresets();msg('fMsg','질문 목록에 저장했어요.');fill('',[])}catch(e){presets.pop();msg('fMsg','저장하지 못했어요.',1)}};
 
   function drawPresets(){
     const box=$('presets');
     if(!presets.length){box.innerHTML='<p style="color:var(--sub);font-size:15px;margin:0">미리 저장해 두면 행사 중에 한 번에 시작할 수 있어요.</p>';return}
-    box.innerHTML=presets.map((p,i)=>`<div class="preset"><div><b>${esc(p.question)}</b><small>${p.options.map(esc).join(' · ')}</small></div><button class="go" data-a="go" data-i="${i}">시작</button><button class="ghost" data-a="edit" data-i="${i}">편집</button><button class="ghost" data-a="del" data-i="${i}" aria-label="삭제">✕</button></div>`).join('');
+    box.innerHTML=presets.map((p,i)=>`<div class="preset"><div><b>${esc(p.question)}</b><small>${p.options.map(esc).join(' · ')}${p.photoSet?' · 사진 있음':''}</small></div><button class="go" data-a="go" data-i="${i}">시작</button><button class="ghost" data-a="edit" data-i="${i}">편집</button><button class="ghost" data-a="del" data-i="${i}" aria-label="삭제">✕</button></div>`).join('');
   }
   $('presets').onclick=async e=>{
     const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i,p=presets[i];
     if(b.dataset.a==='go')start(p);
-    if(b.dataset.a==='edit'){fill(p.question,p.options);$('fQ').focus();window.scrollTo({top:0,behavior:'smooth'})}
+    if(b.dataset.a==='edit'){let phs=[];if(p.photoSet){try{phs=await api.getPhotos(p.photoSet)}catch(_){}}fill(p.question,p.options,phs);$('fQ').focus();window.scrollTo({top:0,behavior:'smooth'})}
     if(b.dataset.a==='del'){presets.splice(i,1);drawPresets();try{await api.setPresets(presets)}catch(_){}}
   };
 
