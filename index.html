@@ -213,10 +213,40 @@ const DEMO=!cfg.apiKey||!cfg.projectId;
 const BASE=location.origin+location.pathname;
 
 /* ---------- 휴대폰 고유값 (1대당 1표) ---------- */
-function deviceId(){
+const ck={get:k=>{const m=document.cookie.match(new RegExp('(?:^|; )'+k+'=([^;]*)'));return m?m[1]:null},set:(k,v)=>{document.cookie=k+'='+v+'; max-age=31536000; path=/; SameSite=Lax'+(location.protocol==='https:'?'; Secure':'')}};
+const idb={open:()=>new Promise((r,j)=>{try{const q=indexedDB.open('vote',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error)}catch(e){j(e)}}),
+  get:async k=>{try{const db=await idb.open();return await new Promise(r=>{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>r(q.result||null);q.onerror=()=>r(null)})}catch(e){return null}},
+  set:async(k,v)=>{try{const db=await idb.open();db.transaction('kv','readwrite').objectStore('kv').put(v,k)}catch(e){}}};
+const okId=d=>typeof d==='string'&&/^[a-z0-9]{10,40}$/.test(d);
+/* 휴대폰 고유값을 localStorage·쿠키·IndexedDB 세 곳에 저장하고, 하나라도 남아 있으면 그 값을 다시 씀 */
+async function deviceId(){
   let d=null;try{d=localStorage.getItem('vote_device')}catch(e){}
-  if(!d){d=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2)).replace(/[^a-z0-9]/gi,'').toLowerCase().slice(0,32);try{localStorage.setItem('vote_device',d)}catch(e){}}
+  if(!okId(d))d=ck.get('vote_device');
+  if(!okId(d))d=await idb.get('vote_device');
+  if(!okId(d))d=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2)).replace(/[^a-z0-9]/gi,'').toLowerCase().slice(0,32);
+  try{localStorage.setItem('vote_device',d)}catch(e){}
+  try{ck.set('vote_device',d)}catch(e){}
+  idb.set('vote_device',d);
   return d;
+}
+function storageWorks(){let a=false,b=false;try{localStorage.setItem('_t','1');a=localStorage.getItem('_t')==='1';localStorage.removeItem('_t')}catch(e){}try{ck.set('_t','1');b=ck.get('_t')==='1'}catch(e){}return a&&b}
+const UA=navigator.userAgent||'';
+const KAKAO=/KAKAOTALK/i.test(UA);
+const INAPP=KAKAO||/NAVER|Instagram|FBAN|FBAV|Line\/|DaumApps|everytimeApp|BAND\/|; wv\)/i.test(UA);
+const IOS=/iPhone|iPad|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function blockVote(){
+  if(KAKAO){location.href='kakaotalk://web/openExternal?url='+encodeURIComponent(BASE)}
+  $('vQ').textContent=INAPP?(IOS?'사파리에서 열어 주세요':'크롬에서 열어 주세요'):'일반 모드에서 열어 주세요';
+  setTag($('vTag'),null);
+  $('vOpts').innerHTML='';$('vNote').hidden=true;$('vState').hidden=false;$('vIcon').textContent='🧭';
+  $('vTitle').textContent=INAPP?'이 앱 안에서는 투표할 수 없어요':'지금 설정으로는 투표할 수 없어요';
+  $('vMsg').textContent=INAPP?(IOS?'화면 아래(또는 위)의 ··· 메뉴에서 "Safari로 열기"를 누르거나, 아래 주소를 복사해 사파리에 붙여넣어 주세요.':'아래 버튼을 눌러 크롬으로 열어 주세요.'):'개인정보 보호(시크릿) 모드를 끄고 일반 창에서 열거나, 아이폰은 설정 › Safari › "모든 쿠키 차단"을 끈 뒤 다시 QR을 찍어 주세요.';
+  const r=$('vRes');r.hidden=false;
+  r.innerHTML='<div class="row" style="margin-top:18px"><button class="go" id="bOpen">'+(IOS?'사파리로 열기':'크롬으로 열기')+'</button><button class="ghost" id="bCopy">주소 복사</button></div><p class="note" id="bUrl"></p>';
+  $('bUrl').textContent=BASE;
+  $('bOpen').hidden=!(KAKAO||(INAPP&&!IOS));
+  $('bOpen').onclick=()=>{if(KAKAO)location.href='kakaotalk://web/openExternal?url='+encodeURIComponent(BASE);else location.href='intent://'+BASE.replace(/^https?:\/\//,'')+'#Intent;scheme=https;package=com.android.chrome;end'};
+  $('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(BASE);$('bCopy').textContent='복사됨'}catch(e){$('bCopy').textContent='주소를 길게 눌러 복사'}};
 }
 const mark={get:p=>{try{return localStorage.getItem('voted_'+p)}catch(e){return null}},set:(p,c)=>{try{localStorage.setItem('voted_'+p,String(c))}catch(e){}}};
 
@@ -275,8 +305,9 @@ function show(){stop.forEach(f=>{try{f&&f()}catch(e){}});stop=[];['vote','screen
 addEventListener('hashchange',show);
 
 /* ---------- 휴대폰 투표 ---------- */
-function startVote(){
-  const dev=deviceId();let poll=null,picked=null,busy=false,checked={};
+async function startVote(){
+  if(INAPP||!storageWorks()){blockVote();return}
+  const dev=await deviceId();let poll=null,picked=null,busy=false,checked={};
   const state=(icon,title,msg)=>{$('vOpts').innerHTML='';$('vNote').hidden=true;$('vState').hidden=false;$('vIcon').textContent=icon;$('vTitle').textContent=title;$('vMsg').textContent=msg};
   function results(){
     const r=poll.results;if(!r){$('vRes').hidden=true;return}
