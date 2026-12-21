@@ -420,7 +420,7 @@ function startScreen(){
     $('sTotal').textContent=tot.toLocaleString();
     const bars=$('sBars');
     if(bars.dataset.pid!==poll.pollId||bars.children.length!==poll.options.length){
-      bars.dataset.pid=poll.pollId;bars.classList.toggle('many',poll.options.length>8);
+      bars.dataset.pid=poll.pollId;bars.classList.toggle('many',poll.options.length>5);
       bars.innerHTML=poll.options.map((o,i)=>`<div class="bar"><div class="lab">${esc(o)}</div><div class="num"><span>0</span><small>0%</small></div><div class="trk"><div class="fill" style="background:${COLORS[i%COLORS.length]}"></div></div></div>`).join('');
     }
     [...bars.children].forEach((b,i)=>{
