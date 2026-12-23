@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <!-- Firebase 설정은 config.js 파일에 들어 있어요. config.js가 없으면 '체험 모드'로 실행됩니다. -->
 <script src="config.js"></script>
-<script>window.FIREBASE_CONFIG=window.FIREBASE_CONFIG||{};window.APP_VERSION='2026-12-21-photo2';</script>
+<script>window.FIREBASE_CONFIG=window.FIREBASE_CONFIG||{};window.APP_VERSION='2026-12-23-photo-half';</script>
 <style>
 :root{color-scheme:dark;--bg:#07090f;--ink:#f4f7fb;--sub:rgba(235,242,250,.58);--faint:rgba(255,255,255,.08);--glass:rgba(255,255,255,.055);--edge:rgba(255,255,255,.11);--cyan:#00bcf2;--blue:#3d6bff;--violet:#8b5cf6;--mint:#3ee8c4;--hot:#ff5a7a;--ok:#3ee8b0;--warn:#ff6b6b}
 *{box-sizing:border-box;min-width:0}
@@ -184,27 +184,28 @@ input:focus{border-color:var(--cyan);outline:none;background:rgba(0,188,242,.06)
 .reveal li{padding:14px 22px;border-radius:18px;background:var(--glass);border:1px solid var(--edge);font-size:clamp(16px,1.3vw,22px);font-weight:700}
 .reveal li span{color:var(--sub);margin-right:10px}
 .botrow{display:flex;flex-direction:column;gap:18px}
-#screen.withph{grid-template-columns:clamp(380px,31vw,600px) minmax(0,1fr)}
+#screen.withph{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 44px}
 #screen.withph .qhead{grid-column:1/-1}
 #screen.withph aside{grid-column:1;grid-row:3;padding-top:0;justify-content:flex-start;min-height:0}
 #screen.withph #sBars{grid-column:2;grid-row:3}
 #screen.withph .botrow{flex-direction:row;align-items:stretch}
 #screen.withph .count{flex:1;padding:18px 20px;display:flex;flex-direction:column;justify-content:center}
 #screen.withph .count b{font-size:clamp(40px,3.4vw,64px)}
+#screen.withph .lr{grid-template-columns:2em minmax(0,10em) minmax(0,1fr) 6.2em;gap:0 .9em}
 #screen.withph .qr{display:flex;align-items:center;gap:14px;padding:14px;text-align:left}
 #screen.withph .qr .code{padding:7px;border-radius:12px}
 #screen.withph .qr canvas,#screen.withph .qr img{width:104px;height:104px}
 #screen.withph .qr p{margin:0;font-size:15px}
 .spot{position:relative;flex:1;min-height:0;border-radius:28px;overflow:hidden;background:#0d1018;border:1px solid var(--edge);box-shadow:0 30px 80px rgba(0,0,0,.45);margin-bottom:18px}
-.spimg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1s ease}
+.spimg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 22%;opacity:0;transition:opacity 1s ease}
 .spimg img.on{opacity:1}
 .spimg img.kb{animation:kb 5.5s ease-out forwards}
 @keyframes kb{from{transform:scale(1.14)}to{transform:scale(1)}}
 .spot::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,9,15,0) 40%,rgba(7,9,15,.95));pointer-events:none}
-.spinfo{position:absolute;left:0;right:0;bottom:0;padding:26px 28px 30px;z-index:2}
+.spinfo{position:absolute;left:0;right:0;bottom:0;padding:30px 36px 36px;z-index:2}
 .sprank{display:inline-block;padding:6px 14px;border-radius:99px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.2);font-weight:800;font-size:clamp(14px,1.05vw,18px);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .sprank.top{background:linear-gradient(135deg,#00c6ff,#3d6bff);border-color:transparent;box-shadow:0 0 24px rgba(0,188,242,.6)}
-.spinfo b{display:block;margin-top:12px;font-size:clamp(32px,2.9vw,56px);font-weight:800;letter-spacing:-.045em;line-height:1.08;word-break:keep-all}
+.spinfo b{display:block;margin-top:12px;font-size:clamp(36px,3.6vw,72px);font-weight:800;letter-spacing:-.045em;line-height:1.08;word-break:keep-all}
 .spinfo .spv{display:block;margin-top:8px;color:#7fe3ff;font-weight:700;font-size:clamp(16px,1.3vw,24px);font-variant-numeric:tabular-nums}
 .spbar{position:absolute;left:0;top:0;height:3px;z-index:3;background:linear-gradient(90deg,#00c6ff,#8b5cf6);width:0}
 .spbar.go{animation:spbar 4.5s linear forwards}
@@ -474,7 +475,7 @@ function tally(poll,votes){const c=(poll?.options||[]).map(()=>0);votes.forEach(
 const PHS={},PHP={};
 const okImg=u=>typeof u==='string'&&u.length<200000&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(u)?u:null;
 function photosFor(p){const id=p&&p.photoSet;if(!id)return Promise.resolve(null);if(!PHP[id])PHP[id]=api.getPhotos(id).then(a=>(PHS[id]=a||[])).catch(()=>{delete PHP[id];return null});return PHP[id]}
-function shrink(file,max){return new Promise((res,rej)=>{const u=URL.createObjectURL(file);const im=new Image();im.onload=()=>{const S=480,c=document.createElement('canvas');c.width=c.height=S;const s=Math.min(im.width,im.height);c.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,S,S);URL.revokeObjectURL(u);let q=.82,d=c.toDataURL('image/jpeg',q);while(d.length>max&&q>.35){q-=.08;d=c.toDataURL('image/jpeg',q)}res(d)};im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('img'))};im.src=u})}
+function shrink(file,max){return new Promise((res,rej)=>{const u=URL.createObjectURL(file);const im=new Image();im.onload=()=>{const S=640,c=document.createElement('canvas');c.width=c.height=S;const s=Math.min(im.width,im.height);c.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,S,S);URL.revokeObjectURL(u);let q=.82,d=c.toDataURL('image/jpeg',q);while(d.length>max&&q>.35){q-=.08;d=c.toDataURL('image/jpeg',q)}res(d)};im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('img'))};im.src=u})}
 function setTag(el,poll){const s=poll?.status;el.className='tag '+(s||'');el.querySelector('span').textContent=s==='open'?'투표 진행 중':s==='closed'?'투표 마감':'대기 중'}
 
 let api;
@@ -625,7 +626,7 @@ function startAdmin(){
     d.querySelector('.ot').value=v;setPh(d,okImg(ph));
     d.querySelector('.del').onclick=()=>{if($('fOpts').children.length>2){d.remove();paint()}};
     d.querySelector('.phx').onclick=()=>setPh(d,null);
-    d.querySelector('input[type=file]').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{setPh(d,await shrink(f,42000))}catch(_){msg('fMsg','이 사진은 열 수 없어요. JPG나 PNG로 다시 골라 주세요.',1)}};
+    d.querySelector('input[type=file]').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{setPh(d,await shrink(f,45000))}catch(_){msg('fMsg','이 사진은 열 수 없어요. JPG나 PNG로 다시 골라 주세요.',1)}};
     $('fOpts').append(d);paint()};
   const paint=()=>[...$('fOpts').children].forEach((r,i)=>r.querySelector('b').style.background=COLORS[i%COLORS.length]);
   const fill=(q,opts,phs)=>{$('fQ').value=q||'';$('fOpts').innerHTML='';(opts&&opts.length?opts:['','']).forEach((o,i)=>optRow(o,(phs||[])[i]))};
